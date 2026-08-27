@@ -611,6 +611,11 @@ func (tc *TemplateController) html(ctx *gin.Context, code int, tpl string, siteI
 		data["path"] = ""
 	}
 	ctx.Header("X-Frame-Options", "DENY")
+	if code == http.StatusOK {
+		// A short freshness window lets repeat visits skip the document
+		// round trip while still picking up new content quickly.
+		ctx.Header("Cache-Control", "private, max-age=60")
+	}
 	ctx.HTML(code, tpl, data)
 }
 

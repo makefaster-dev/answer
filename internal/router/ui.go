@@ -182,6 +182,10 @@ func (a *UIRouter) Register(r *gin.Engine, baseURLPath string) {
 			filePath = UIIndexFilePath
 			c.Header("content-type", "text/html;charset=utf-8")
 			c.Header("X-Frame-Options", "DENY")
+			// A short freshness window lets repeat visits skip the
+			// document round trip while still picking up new content
+			// quickly.
+			c.Header("Cache-Control", "private, max-age=60")
 		}
 		file, err := ui.Build.ReadFile(filePath)
 		if err != nil {
