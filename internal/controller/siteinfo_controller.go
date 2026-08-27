@@ -49,6 +49,12 @@ func NewSiteInfoController(siteInfoService siteinfo_common.SiteInfoCommonService
 // @Success 200 {object} handler.RespBody{data=schema.SiteInfoResp}
 // @Router /answer/api/v1/siteinfo [get]
 func (sc *SiteInfoController) GetSiteInfo(ctx *gin.Context) {
+	handler.HandleResponse(ctx, nil, sc.BuildSiteInfoResp(ctx))
+}
+
+// BuildSiteInfoResp builds the same site info payload the API returns so it
+// can also be embedded into server-rendered documents.
+func (sc *SiteInfoController) BuildSiteInfoResp(ctx *gin.Context) *schema.SiteInfoResp {
 	var err error
 	resp := &schema.SiteInfoResp{Version: constant.Version, Revision: constant.Revision}
 	resp.General, err = sc.siteInfoService.GetSiteGeneral(ctx)
@@ -118,7 +124,7 @@ func (sc *SiteInfoController) GetSiteInfo(ctx *gin.Context) {
 		resp.MCPEnabled = mcpConf.Enabled
 	}
 
-	handler.HandleResponse(ctx, nil, resp)
+	return resp
 }
 
 // GetSiteLegalInfo get site legal info

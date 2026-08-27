@@ -17,10 +17,12 @@
  * under the License.
  */
 
-import { Suspense, lazy, useEffect, useState } from 'react';
+import { FC, Suspense, lazy, useEffect, useState } from 'react';
 import { RouteObject } from 'react-router-dom';
 
 import Layout from '@/pages/Layout';
+import SideNavLayout from '@/pages/SideNavLayout';
+import Questions from '@/pages/Questions';
 import { mergeRoutePlugins } from '@/utils/pluginKit';
 
 import baseRoutes, { RouteNode } from './routes';
@@ -46,7 +48,16 @@ const routeWrapper = (routeNodes: RouteNode[], root: RouteNode[]) => {
 
       let Ctrl;
 
-      if (typeof rn.page === 'string') {
+      // The default route is bundled with the entry so first render does not
+      // wait on an extra chunk request after the app boots.
+      const eagerPages: Record<string, FC> = {
+        'pages/SideNavLayout': SideNavLayout,
+        'pages/Questions': Questions,
+      };
+
+      if (typeof rn.page === 'string' && eagerPages[rn.page]) {
+        Ctrl = eagerPages[rn.page];
+      } else if (typeof rn.page === 'string') {
         const pagePath = rn.page.replace('pages/', '');
         Ctrl = lazy(() => import(`@/pages/${pagePath}`));
       } else {
