@@ -17,8 +17,11 @@
  * under the License.
  */
 
+import { lazy } from 'react';
+
 import Avatar from './Avatar';
-import Editor, { EditorRef, htmlRender } from './Editor';
+import type { EditorRef } from './Editor';
+import { htmlRender } from './Editor/utils/htmlRender';
 import Header from './Header';
 import Footer from './Footer';
 import Icon from './Icon';
@@ -68,6 +71,10 @@ import BubbleAi from './BubbleAi';
 import BubbleUser from './BubbleUser';
 import Sender from './Sender';
 import TabNav from './TabNav';
+
+// The markdown editor pulls in CodeMirror; load it lazily so it stays out of
+// the boot-critical bundle and only downloads on surfaces that render it.
+const Editor = lazy(() => import('./Editor'));
 
 export {
   Avatar,

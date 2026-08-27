@@ -428,8 +428,13 @@ export const setupApp = async () => {
    * 1. must pre init logged user info for router guard
    * 2. must pre init app settings for app render
    */
-  await Promise.allSettled([initAppSettingsStore(), pullLoggedUser(true)]);
-  await Promise.allSettled([pullUcAgent()]);
+  // The user-center agent lookup does not depend on the settings or session
+  // requests, so run all three in parallel instead of in two serial stages.
+  await Promise.allSettled([
+    initAppSettingsStore(),
+    pullLoggedUser(true),
+    pullUcAgent(),
+  ]);
   setupAppLanguage();
   setupAppTimeZone();
   setupAppTheme();

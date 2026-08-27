@@ -60,6 +60,11 @@ func NewHTTPServer(debug bool,
 		if strings.Contains(ctx.Request.URL.Path, "/chat/completions") {
 			return
 		}
+		// Static assets are served with prebuilt max-quality compressed
+		// siblings; compressing them again at runtime would corrupt them.
+		if strings.HasPrefix(ctx.Request.URL.Path, uiConf.BaseURL+"/static/") {
+			return
+		}
 		brotli.Brotli(brotli.DefaultCompression)(ctx)
 	}, middleware.ExtractAndSetAcceptLanguage, shortIDMiddleware.SetShortIDFlag())
 	r.GET("/healthz", func(ctx *gin.Context) { ctx.String(200, "OK") })

@@ -62,6 +62,7 @@ type TemplateController struct {
 	eventQueueService        eventqueue.Service
 	userService              *content.UserService
 	questionService          *content.QuestionService
+	siteInfoAPIController    *SiteInfoController
 }
 
 // NewTemplateController new controller
@@ -71,6 +72,7 @@ func NewTemplateController(
 	eventQueueService eventqueue.Service,
 	userService *content.UserService,
 	questionService *content.QuestionService,
+	siteInfoAPIController *SiteInfoController,
 ) *TemplateController {
 	script, css := GetStyle()
 	return &TemplateController{
@@ -81,7 +83,36 @@ func NewTemplateController(
 		eventQueueService:        eventQueueService,
 		userService:              userService,
 		questionService:          questionService,
+		siteInfoAPIController:    siteInfoAPIController,
 	}
+}
+
+// buildInlineAPIData embeds the public API payloads the client app fetches
+// before it can render the entry page, keyed by canonical request URL
+// (path + alphabetically sorted query). The client consumes each entry once
+// instead of issuing the request.
+func (tc *TemplateController) buildInlineAPIData(ctx *gin.Context) template.JS {
+	inline := map[string]any{}
+
+	inline["/answer/api/v1/siteinfo"] = tc.siteInfoAPIController.BuildSiteInfoResp(ctx)
+
+	newestReq := &schema.QuestionPageReq{Page: 1, PageSize: 20, OrderCond: "newest"}
+	if questions, total, err := tc.questionService.GetQuestionPage(ctx, newestReq); err == nil {
+		inline["/answer/api/v1/question/page?order=newest&page=1&page_size=20"] = pager.NewPageModel(total, questions)
+	}
+
+	hotReq := &schema.QuestionPageReq{Page: 1, PageSize: 6, OrderCond: "hot", InDays: 7}
+	if questions, total, err := tc.questionService.GetQuestionPage(ctx, hotReq); err == nil {
+		inline["/answer/api/v1/question/page?in_days=7&order=hot&page=1&page_size=6"] = pager.NewPageModel(total, questions)
+	}
+
+	// encoding/json escapes <, > and & so the payload is safe inside <script>.
+	data, err := json.Marshal(inline)
+	if err != nil {
+		log.Error(err)
+		return ""
+	}
+	return template.JS(data)
 }
 func GetStyle() (script []string, css string) {
 	file, err := ui.Build.ReadFile("build/index.html")
@@ -166,13 +197,17 @@ func (tc *TemplateController) Index(ctx *gin.Context) {
 		siteInfo.SiteSeo.Permalink == constant.PermalinkQuestionIDAndTitleByShortID
 
 	siteInfo.Title = ""
-	tc.html(ctx, http.StatusOK, "question.html", siteInfo, gin.H{
+	templateData := gin.H{
 		"data":        data,
 		"useTitle":    UrlUseTitle,
 		"page":        templaterender.Paginator(page, req.PageSize, count),
 		"path":        "questions",
 		"hotQuestion": hotQuestion,
-	})
+	}
+	if page <= 1 {
+		templateData["inlineApiData"] = tc.buildInlineAPIData(ctx)
+	}
+	tc.html(ctx, http.StatusOK, "question.html", siteInfo, templateData)
 }
 
 func (tc *TemplateController) QuestionList(ctx *gin.Context) {
@@ -611,6 +646,11 @@ func (tc *TemplateController) html(ctx *gin.Context, code int, tpl string, siteI
 		data["path"] = ""
 	}
 	ctx.Header("X-Frame-Options", "DENY")
+	if code == http.StatusOK {
+		// A short freshness window lets repeat visits skip the document
+		// round trip while still picking up new content quickly.
+		ctx.Header("Cache-Control", "private, max-age=60")
+	}
 	ctx.HTML(code, tpl, data)
 }
 

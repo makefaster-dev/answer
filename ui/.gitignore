@@ -37,3 +37,4 @@ package-lock.json
 !/src/plugins/builtin
 !/src/plugins/Demo
 /src/plugins/*/*.go
+src/assets/fonts/

@@ -19,6 +19,9 @@
 
 @import 'common/variable';
 @import '~bootstrap/scss/bootstrap';
+// Use the build-time subset of the icon font (see scripts/subsetIcons.js)
+// instead of the full icon set.
+$bootstrap-icons-font-dir: '~@/assets/fonts';
 @import '~bootstrap-icons';
 @import 'common/color';
 

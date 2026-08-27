@@ -55,6 +55,7 @@
       href="{{.siteinfo.Branding.SquareIcon}}"
       data-rh="true"
     />
+    {{if .inlineApiData}}<script>window.__ANSWER_INLINE_API__ = {{.inlineApiData}};</script>{{end}}
     {{range $path := .scriptPath}}
     <script defer="defer" src="{{$path}}"></script>
     {{end}}

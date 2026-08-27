@@ -50,6 +50,36 @@ interface ApiConfig extends AxiosRequestConfig {
   passingError?: boolean;
 }
 
+/**
+ * The server may embed boot-critical public API payloads into the document
+ * (window.__ANSWER_INLINE_API__), keyed by canonical request URL
+ * (path + alphabetically sorted query). Each payload is consumed at most
+ * once so later refetches still hit the network.
+ */
+const canonicalApiUrl = (url: string) => {
+  const [path, query = ''] = url.split('?');
+  if (!query) {
+    return path;
+  }
+  const params = query.split('&').filter(Boolean).sort();
+  return `${path}?${params.join('&')}`;
+};
+
+const takeInlineApiPayload = (url: string | undefined) => {
+  // eslint-disable-next-line no-underscore-dangle
+  const store = (window as any).__ANSWER_INLINE_API__;
+  if (!store || !url) {
+    return undefined;
+  }
+  const key = canonicalApiUrl(url);
+  if (!(key in store)) {
+    return undefined;
+  }
+  const payload = store[key];
+  delete store[key];
+  return { payload };
+};
+
 class Request {
   instance: AxiosInstance;
 
@@ -61,6 +91,19 @@ class Request {
         const lang = getCurrentLang();
         requestConfig.headers.set('Authorization', token);
         requestConfig.headers.set('Accept-Language', lang);
+        if ((requestConfig.method || 'get').toLowerCase() === 'get') {
+          const inline = takeInlineApiPayload(requestConfig.url);
+          if (inline) {
+            requestConfig.adapter = () =>
+              Promise.resolve({
+                data: { data: inline.payload },
+                status: 200,
+                statusText: 'OK',
+                headers: {},
+                config: requestConfig,
+              } as AxiosResponse);
+          }
+        }
         return requestConfig;
       },
       (err: AxiosError) => {
